@@ -29,7 +29,7 @@ NatBag :: Dict(U64, U64).{
 
 task_1 : Str -> Try(U64, [BadNumStr])
 task_1 = |input| {
-	list = input.split_on("\n") |> List.map_try(U64.from_str)?
+	list = input.trim() |> Str.split_on("\n") |> List.map_try(U64.from_str)?
 	NatBag.from_list(list) |> NatBag.max_n(3) |> List.fold(1, U64.times) |> Ok
 }
 
