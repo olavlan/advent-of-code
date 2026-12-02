@@ -21,7 +21,7 @@ NatBag :: Dict(U64, U64).{
 	max_n : NatBag, U64 -> List(U64)
 	max_n = |NatBag.(dict), n| {
 		dict.to_list()
-			|> List.sort_by(|(_, y)| y)
+			|> List.sort_by_reversed(|(_, y)| y)
 			|> List.map(|(x, _)| x)
 			|> List.sublist({ start: 0, len: n })
 	}
@@ -37,7 +37,7 @@ main! = |args| {
 	arg = args.get(0) ? MissingArg
 	path = Path.from_os_str(arg)
 	input = path.read_utf8!() ? InvalidPath
-	answer = task_1(input) ? InvalidInput 
+	answer = task_1(input) ? InvalidInput
 	Stdout.line!(answer.to_str())?
 	Ok({})
 }
