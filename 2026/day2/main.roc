@@ -11,8 +11,6 @@ import cli.Stdout
 Waypoint := [Red, Orange, Yellow, Green, Blue, Violet].{
 	is_eq : _
 
-	to_hash : _
-
 	from_utf8 : U8 -> Try(Waypoint, [BadWaypointCode])
 	from_utf8 = |u| match u {
 		114 => Ok(Red)
