@@ -58,31 +58,10 @@ task_1 = |input| {
 	distances.map(U8.to_u64) |> List.sum |> Ok
 }
 
-
-Bag(a) :: Dict(a, U64).{
-	insert : Bag, a -> Bag
-		where [a.is_eq : a, a -> Bool, a.to_hash : a, Hasher -> Hasher]
-	insert = |Bag.(dict), n| match dict.get(n) {
-		Ok(k) => Bag.(dict.insert(n, k + 1))
-		Err(KeyNotFound) => Bag.(dict.insert(n, 1))
-	}
-
-	from_list : List(a) -> Bag
-		where [a.is_eq : a, a -> Bool, a.to_hash : a, Hasher -> Hasher]
-	from_list = |ns| ns.fold(Bag.(Dict.empty()), Bag.insert)
-
-	to_dict : Bag(a) -> Dict(a, U64)
-	to_dict = |Bag.(dict)| dict
-}
-
 task_2 : List(U8) -> Try(U64, [BadWaypointCode])
 task_2 = |input| {
 	route = List.map_try(input, Waypoint.from_utf8)?
-	optimized_route =
-		Bag.from_list(route).to_dict().to_list()
-			|> List.sort_by(|(wp, _)| wp)
-			|> List.map(|(wp, count)| List.repeat(wp, count))
-			|> List.join
+	optimized_route = route.sort()
 	distances = List.map2(optimized_route.prepend(Red), optimized_route, Waypoint.distance)
 	distances.map(U8.to_u64) |> List.sum |> Ok
 }
