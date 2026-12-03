@@ -1,0 +1,60 @@
+
+app [main!] {
+	cli: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
+	roc: "0.1.0",
+}
+
+import cli.File
+import cli.Path
+import cli.Stdout
+
+Waypoint := [Red, Orange, Yellow, Green, Blue, Violet].{
+	is_eq : _
+
+	from_utf8 : U8 -> Try(Waypoint, [BadWaypointCode])
+	from_utf8 = |u| match u {
+		114 => Ok(Red)
+		111 => Ok(Orange)
+		121 => Ok(Yellow)
+		103 => Ok(Green)
+		98 => Ok(Blue)
+		118 => Ok(Violet)
+		_ => Err(BadWaypointCode)
+	}
+
+	order : Waypoint -> I8
+	order = |w| match w {
+		Red => 1
+		Orange => 2
+		Yellow => 3
+		Green => 4
+		Blue => 5
+		Violet => 6
+	}
+
+	distance : Waypoint, Waypoint -> U8
+	distance = |w1, w2| match (w1, w2) {
+		(a, b) if a == b => 6
+		(a, b) => {
+			I8.minus(b.order(), a.order())
+				|> I8.mod_by(6)
+				|> I8.to_u8_wrap
+		}
+	}
+}
+
+task_1 : List(U8) -> Try(U64, [BadWaypointCode])
+task_1 = |input| {
+	route = List.map_try(input, Waypoint.from_utf8)?
+	distances = List.map2(route.prepend(Red), route, Waypoint.distance)
+	distances.map(U8.to_u64) |> List.sum |> Ok
+}
+
+main! = |args| {
+	arg = args.get(0) ? MissingArg
+	path = Path.from_os_str(arg)
+	input = path.read_bytes!() ? InvalidPath
+	answer = input.drop_last(1) |> task_1 ? InvalidInput
+	Stdout.line!(answer.to_str())?
+	Ok({})
+}
