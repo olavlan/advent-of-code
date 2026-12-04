@@ -11,17 +11,16 @@ import cli.Stdout
 main! = |args| {
 	arg = args.get(0) ? MissingArg
 	path = Path.from_os_str(arg)
-	input = (path.read_utf8!() ? InvalidPath) |> Str.trim()
-	# answer = task_1(input) ? InvalidInput
+	input = (path.read_bytes!() ? InvalidPath) |> List.drop_last(1)
 	answer = task_1(input) ? InvalidInput
 	Stdout.line!(answer.to_str())?
 	Ok({})
 }
 
-task_1 : Str -> Try(U64, [BadInput])
+task_1 : List(U8) -> Try(U64, [BadInput(_)])
 task_1 = |input| {
-    forest = Forest.from_str(input)?
-    forest.count_squares_of_trees() |> Ok
+	forest = Forest.from_utf8(input)?
+	forest.count_squares_of_trees() |> Ok
 }
 
 Coordinate := { x : U64, y : U64 }.{
@@ -34,9 +33,20 @@ IsTree := Bool
 Square := { bottom_left_corner : Coordinate, side_length : U64 }
 
 Forest := { map : Dict(Coordinate, IsTree), x_size : U64, y_size : U64 }.{
-	from_str : Str -> Try(Forest, [BadInput])
-	from_str = |s| {
-  
+	from_utf8 : List(U8) -> Try(Forest, [BadInput(_)])
+	from_utf8 = |input| {
+		rows = input.split_on(10)
+		x_size = (rows.first() ? BadInput) |> List.len
+		y_size = rows.len()
+		xs = U64.range_exclusive_to(0, x_size).iter() |> List.from_iter
+		ys = U64.range_exclusive_to(0, y_size).iter() |> List.from_iter
+    coordinates = xs.map(|x| ys.map(|y| (x,y))) |> List.join |> List.map(|(x,y)| {x: x, y: y})
+    key_values = coordinates.map_try(|c| {
+      row = rows.get(c.y)?
+      code = row.get(c.x)?
+      (c, IsTree.(code == 35)) |> Ok
+    }) ? BadInput
+    Forest.{ map : Dict.from_list(key_values), x_size: x_size, y_size: y_size} |> Ok
 	}
 
 	is_tree : Forest, Coordinate -> Bool
