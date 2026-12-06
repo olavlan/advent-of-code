@@ -56,41 +56,46 @@ Code := [Literal(Color), Any].{
 	}
 }
 
-RepeatedPattern := { first : Color, middle : List(Code), last : Color }.{
+RepeatedPattern := [One(Color), Multiple(Color, List(Code), Color)].{
 	from_utf8 : List(U8) -> Try(RepeatedPattern, [BadCode, ListWasEmpty])
-	from_utf8 = |s| s.map_try(Code.from_utf8)? |> RepeatedPattern.from_codes
+	from_utf8 = |s| s.map_try(Code.from_utf8)? |> RepeatedPattern.from_list
 
-	from_codes : List(Code) -> Try(RepeatedPattern, _)
-	from_codes = |codes| {
-		first = codes.first()?
-		last = codes.last()?
-		middle = codes.sublist({ start: 1, len: codes.len() - 2 })
-		match (first, last) {
-			(Any, _) => codes.drop_first(1) |> from_codes
-			(_, Any) => codes.drop_last(1) |> from_codes
-			(Literal(c1), Literal(c2)) => { first: c1, middle: middle, last: c2 } |> Ok
+	from_list : List(Code) -> Try(RepeatedPattern, _)
+	from_list = |codes| {
+		match codes {
+			[] => Err(ListWasEmpty)
+			[Any, ..] => codes.drop_first(1) |> from_list
+			[.., Any] => codes.drop_last(1) |> from_list
+			[Literal(c1)] => One(c1) |> Ok
+			[Literal(c1), .. as middle, Literal(c2)] => Multiple(c1, middle, c2) |> Ok
 		}
 	}
 
 	to_list : RepeatedPattern -> List(Code)
-	to_list = |p| [Literal(p.first)] |> List.concat(p.middle) |> List.append(Literal(p.last))
+	to_list = |p| match p {
+		One(c) => [Literal(c)]
+		Multiple(c1, middle, c2) => [Literal(c1)] |> List.concat(middle) |> List.append(Literal(c2))
+	}
 
 	len : RepeatedPattern -> U64
-	len = |p| p.middle.len() + 2
+	len = |p| match p {
+		One(_) => 1
+		Multiple(_, middle, _) => middle.len() + 2
+	}
 
 	intersection : RepeatedPattern, RepeatedPattern -> Try(RepeatedPattern, _)
 	intersection = |p1, p2| {
 		codes = List.map2(p1.to_list(), p2.to_list(), |a, b| (a, b))
 		codes.map_try(|(a, b)| Code.intersection(a, b))?
-			|> RepeatedPattern.from_codes
+			|> RepeatedPattern.from_list
 	}
 
 	subpattern_of_size_k : RepeatedPattern, U64 -> Try(RepeatedPattern, _)
 	subpattern_of_size_k = |p, k| {
 		codes = p.to_list()
 		chunks = codes.chunks_of(k)
-		first_subpattern = chunks.first()? |> from_codes()?
-		rest = chunks.drop_first(1) |> List.map_try(from_codes)?
+		first_subpattern = chunks.first()? |> from_list()?
+		rest = chunks.drop_first(1) |> List.map_try(from_list)?
 		rest.fold_try(first_subpattern, intersection)
 	}
 
