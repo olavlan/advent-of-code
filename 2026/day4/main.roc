@@ -10,17 +10,17 @@ import cli.Stdout
 main! = |args| {
 	arg = args.get(0) ? MissingArg
 	path = Path.from_os_str(arg)
-	input_lines = (path.read_utf8!() ? InvalidPath) |> Str.trim |> Str.split_on("\n")
+	input_lines = (path.read_utf8!() ? InvalidPath) |> Str.trim |> Str.split_on("\n") #TODO replace string to utf8 parsing
 	answer = task_1(input_lines) ? InvalidInput
 	Stdout.line!(answer.to_str())?
 	Ok({})
 }
 
-task_1 : List(Str) -> Try(U64, [BadCode, NoneMappedToOk])
+task_1 : List(Str) -> Try(U64, [BadCode, ListWasEmpty])
 task_1 = |input_lines| {
 	patterns = input_lines.map_try(|line| RepeatedPattern.from_string(line))?
-	shrunked = patterns.map_try(RepeatedPattern.minimal_subpattern)?
-	shrunked.map(|p| p.len()) |> List.sum |> Ok
+	minimal_patterns = patterns.map(RepeatedPattern.minimal_subpattern)
+	minimal_patterns.map(|p| p.len()) |> List.sum |> Ok
 }
 
 Color := [Red, Orange, Yellow, Green, Blue, Violet].{
@@ -44,7 +44,7 @@ Code := [Literal(Color), Any].{
 	from_string : Str -> Try(Code, [BadCode])
 	from_string = |str| match str {
 		"?" => Ok(Any)
-		_ => Color.from_string(str) |> Literal |> Ok
+		_ => Color.from_string(str)? |> Literal |> Ok
 	}
 
 	intersection : Code, Code -> Try(Code, [NoIntersection])
@@ -59,15 +59,12 @@ Code := [Literal(Color), Any].{
 RepeatedPattern := { first : Color, middle : List(Code), last : Color }.{
 	from_string : Str -> Try(RepeatedPattern, [BadCode, ListWasEmpty])
 	from_string = |s| {
-		codes = s.trim("?").split_on("")
-		first = Color.from_string(codes.first()?)?
-		last = Color.from_string(codes.last()?)?
-		middle = codes.sublist({ start: 1, len: codes.len() - 2 }).map_try(Code.from_string)?
-		{ first: first, middle: middle, last: last } |> Ok
+		s.split_on("").map_try(Code.from_string)?
+			|> RepeatedPattern.from_codes
 	}
 
 	to_list : RepeatedPattern -> List(Code)
-	to_list = |p| [Literal(p.first), ..p.middle, Literal(p.last)]
+	to_list = |p| [Literal(p.first), Literal(p.last)] # TODO put the middle part in the middle
 
 	len : RepeatedPattern -> U64
 	len = |p| p.middle.len() + 2
@@ -79,7 +76,7 @@ RepeatedPattern := { first : Color, middle : List(Code), last : Color }.{
 			|> RepeatedPattern.from_codes
 	}
 
-	from_codes : List(Code) -> Try(RepeatedPattern, [NoIntersection, ListWasEmpty])
+	from_codes : List(Code) -> Try(RepeatedPattern, [ListWasEmpty])
 	from_codes = |codes| {
 		first = codes.first()?
 		last = codes.last()?
@@ -87,25 +84,28 @@ RepeatedPattern := { first : Color, middle : List(Code), last : Color }.{
 		match (first, last) {
 			(Literal(first_color), Literal(last_color)) =>
 				{ first: first_color, middle: middle, last: last_color } |> Ok
-			_ => Err(NoIntersection)
+			_ => Err(ListWasEmpty) # TODO remove beginning and trailing Any's here
 		}
 	}
 
 	subpattern_of_size_k : RepeatedPattern, U64 -> Try(RepeatedPattern, [NoIntersection, ListWasEmpty])
 	subpattern_of_size_k = |p, k| {
 		codes = p.to_list()
-    chunks = codes.chunks_of(k)
-    chunks.fold
+		chunks = codes.chunks_of(k)
+		Err(NoIntersection)
 	}
 
-	minimal_subpattern : RepeatedPattern -> Try(RepeatedPattern, [NoneMappedToOk])
-	minimal_subpattern = |p| {
-		codes = p.to_list()
+	minimal_subpattern : RepeatedPattern -> RepeatedPattern
+	minimal_subpattern = |pattern| {
+		codes = pattern.to_list()
 		n = codes.len()
 		divisors = U64.range_inclusive_to(2, n / 2).iter()
 			|> List.from_iter
 			|> List.keep_if(|d| n % d == 0)
-		first_mapped_to_ok(divisors, |d| p.subpattern_of_size_k(d))
+		match first_mapped_to_ok(divisors, |d| pattern.subpattern_of_size_k(d)) {
+			Ok(p) => p
+			Err(_) => pattern
+		}
 	}
 
 	first_mapped_to_ok = |elements, mapper| match elements {
