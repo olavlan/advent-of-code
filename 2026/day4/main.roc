@@ -10,7 +10,7 @@ import cli.Stdout
 main! = |args| {
 	arg = args.get(0)?
 	path = Path.from_os_str(arg)
-	input_lines = (path.read_bytes!()?)  |> List.drop_last(1) |> List.split_on(10)
+	input_lines = (path.read_bytes!()?) |> List.drop_last(1) |> List.split_on(10)
 	answer = task_1(input_lines)?
 	Stdout.line!(answer.to_str())?
 	Ok({})
@@ -19,8 +19,8 @@ main! = |args| {
 task_1 : List(List(U8)) -> Try(U64, _)
 task_1 = |input_lines| {
 	patterns = input_lines.map_try(|line| RepeatedPattern.from_utf8(line))?
-	minimal_patterns = patterns.map(RepeatedPattern.minimal_subpattern)
-	minimal_patterns.map(|p| p.len()) |> List.sum |> Ok
+	shrunk_patterns = patterns.map(RepeatedPattern.minimal_subpattern)
+	shrunk_patterns.map(|p| p.len()) |> List.sum |> Ok
 }
 
 Color := [Red, Orange, Yellow, Green, Blue, Violet].{
@@ -60,36 +60,38 @@ RepeatedPattern := { first : Color, middle : List(Code), last : Color }.{
 	from_utf8 : List(U8) -> Try(RepeatedPattern, [BadCode, ListWasEmpty])
 	from_utf8 = |s| s.map_try(Code.from_utf8)? |> RepeatedPattern.from_codes
 
+	from_codes : List(Code) -> Try(RepeatedPattern, _)
+	from_codes = |codes| {
+		first = codes.first()?
+		last = codes.last()?
+		middle = codes.sublist({ start: 1, len: codes.len() - 2 })
+		match (first, last) {
+			(Any, _) => codes.drop_first(1) |> from_codes
+			(_, Any) => codes.drop_last(1) |> from_codes
+			(Literal(c1), Literal(c2)) => { first: c1, middle: middle, last: c2 } |> Ok
+		}
+	}
+
 	to_list : RepeatedPattern -> List(Code)
 	to_list = |p| [Literal(p.first)] |> List.concat(p.middle) |> List.append(Literal(p.last))
 
 	len : RepeatedPattern -> U64
 	len = |p| p.middle.len() + 2
 
-	intersection : RepeatedPattern, RepeatedPattern -> Try(RepeatedPattern, [NoIntersection, ListWasEmpty])
+	intersection : RepeatedPattern, RepeatedPattern -> Try(RepeatedPattern, _)
 	intersection = |p1, p2| {
 		codes = List.map2(p1.to_list(), p2.to_list(), |a, b| (a, b))
 		codes.map_try(|(a, b)| Code.intersection(a, b))?
 			|> RepeatedPattern.from_codes
 	}
 
-	from_codes : List(Code) -> Try(RepeatedPattern, [ListWasEmpty])
-	from_codes = |codes| {
-		first = codes.first()?
-		last = codes.last()?
-		middle = codes.sublist({ start: 1, len: codes.len() - 2 })
-		match (first, last) {
-			(Literal(first_color), Literal(last_color)) =>
-				{ first: first_color, middle: middle, last: last_color } |> Ok
-			_ => Err(ListWasEmpty) # TODO remove beginning and trailing Any's here
-		}
-	}
-
-	subpattern_of_size_k : RepeatedPattern, U64 -> Try(RepeatedPattern, [NoIntersection, ListWasEmpty])
+	subpattern_of_size_k : RepeatedPattern, U64 -> Try(RepeatedPattern, _)
 	subpattern_of_size_k = |p, k| {
 		codes = p.to_list()
 		chunks = codes.chunks_of(k)
-		Err(NoIntersection)
+		first_subpattern = chunks.first()? |> from_codes()?
+		rest = chunks.drop_first(1) |> List.map_try(from_codes)?
+		rest.fold_try(first_subpattern, intersection)
 	}
 
 	minimal_subpattern : RepeatedPattern -> RepeatedPattern
