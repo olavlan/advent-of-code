@@ -20,7 +20,6 @@ task_1 : List(List(U8)) -> Try(U64, _)
 task_1 = |input_lines| {
 	patterns = input_lines.map_try(|line| RepeatedPattern.from_utf8(line))?
 	shrunk_patterns = patterns.map(RepeatedPattern.minimal_subpattern)
-  dbg shrunk_patterns
 	shrunk_patterns.map(|p| p.len()) |> List.sum |> Ok
 }
 
@@ -91,15 +90,6 @@ RepeatedPattern := [One(Code), Multiple(Color, List(Code), Color)].{
 			|> RepeatedPattern.from_list
 	}
 
-	subpattern_of_size_k : RepeatedPattern, U64 -> Try(RepeatedPattern, _)
-	subpattern_of_size_k = |p, k| {
-		codes = p.to_list()
-		chunks = codes.chunks_of(k)
-		first_subpattern = chunks.first()? |> from_list()?
-		rest = chunks.drop_first(1) |> List.map_try(from_list)?
-		rest.fold_try(first_subpattern, intersection)
-	}
-
 	minimal_subpattern : RepeatedPattern -> RepeatedPattern
 	minimal_subpattern = |pattern| {
 		codes = pattern.to_list()
@@ -110,6 +100,16 @@ RepeatedPattern := [One(Code), Multiple(Color, List(Code), Color)].{
 			Err(_) => pattern
 		}
 	}
+
+	subpattern_of_size_k : RepeatedPattern, U64 -> Try(RepeatedPattern, _)
+	subpattern_of_size_k = |p, k| {
+		codes = p.to_list()
+    padding_before = (0 ..< k-1).iter() # TODO check intersection of chunks for each padding
+	}
+
+
+  chunks : RepeatedPattern, U64, U64 -> List(RepeatedPattern) 
+  chunks = |p, chunk_size, padding_before| {[]} # TODO
 
 	first_mapped_to_ok = |elements, mapper| match elements {
 		[] => Err(NoneMappedToOk)
