@@ -20,6 +20,7 @@ task_1 : List(List(U8)) -> Try(U64, _)
 task_1 = |input_lines| {
 	patterns = input_lines.map_try(|line| RepeatedPattern.from_utf8(line))?
 	shrunk_patterns = patterns.map(RepeatedPattern.minimal_subpattern)
+  dbg shrunk_patterns
 	shrunk_patterns.map(|p| p.len()) |> List.sum |> Ok
 }
 
@@ -56,7 +57,7 @@ Code := [Literal(Color), Any].{
 	}
 }
 
-RepeatedPattern := [One(Color), Multiple(Color, List(Code), Color)].{
+RepeatedPattern := [One(Code), Multiple(Color, List(Code), Color)].{
 	from_utf8 : List(U8) -> Try(RepeatedPattern, [BadCode, ListWasEmpty])
 	from_utf8 = |s| s.map_try(Code.from_utf8)? |> RepeatedPattern.from_list
 
@@ -64,16 +65,16 @@ RepeatedPattern := [One(Color), Multiple(Color, List(Code), Color)].{
 	from_list = |codes| {
 		match codes {
 			[] => Err(ListWasEmpty)
+			[c] => One(c) |> Ok
 			[Any, ..] => codes.drop_first(1) |> from_list
 			[.., Any] => codes.drop_last(1) |> from_list
-			[Literal(c1)] => One(c1) |> Ok
 			[Literal(c1), .. as middle, Literal(c2)] => Multiple(c1, middle, c2) |> Ok
 		}
 	}
 
 	to_list : RepeatedPattern -> List(Code)
 	to_list = |p| match p {
-		One(c) => [Literal(c)]
+		One(c) => [c]
 		Multiple(c1, middle, c2) => [Literal(c1)] |> List.concat(middle) |> List.append(Literal(c2))
 	}
 
@@ -103,10 +104,8 @@ RepeatedPattern := [One(Color), Multiple(Color, List(Code), Color)].{
 	minimal_subpattern = |pattern| {
 		codes = pattern.to_list()
 		n = codes.len()
-		divisors = U64.range_inclusive_to(2, n / 2).iter()
-			|> List.from_iter
-			|> List.keep_if(|d| n % d == 0)
-		match first_mapped_to_ok(divisors, |d| pattern.subpattern_of_size_k(d)) {
+		sizes = (1 ..< n).iter() |> List.from_iter
+		match first_mapped_to_ok(sizes, |k| pattern.subpattern_of_size_k(k)) {
 			Ok(p) => p
 			Err(_) => pattern
 		}
