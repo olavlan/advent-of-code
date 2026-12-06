@@ -8,17 +8,17 @@ import cli.Path
 import cli.Stdout
 
 main! = |args| {
-	arg = args.get(0) ? MissingArg
+	arg = args.get(0)?
 	path = Path.from_os_str(arg)
-	input_lines = (path.read_utf8!() ? InvalidPath) |> Str.trim |> Str.split_on("\n") #TODO replace string to utf8 parsing
-	answer = task_1(input_lines) ? InvalidInput
+	input_lines = (path.read_bytes!()?)  |> List.drop_last(1) |> List.split_on(10)
+	answer = task_1(input_lines)?
 	Stdout.line!(answer.to_str())?
 	Ok({})
 }
 
-task_1 : List(Str) -> Try(U64, [BadCode, ListWasEmpty])
+task_1 : List(List(U8)) -> Try(U64, _)
 task_1 = |input_lines| {
-	patterns = input_lines.map_try(|line| RepeatedPattern.from_string(line))?
+	patterns = input_lines.map_try(|line| RepeatedPattern.from_utf8(line))?
 	minimal_patterns = patterns.map(RepeatedPattern.minimal_subpattern)
 	minimal_patterns.map(|p| p.len()) |> List.sum |> Ok
 }
@@ -26,14 +26,14 @@ task_1 = |input_lines| {
 Color := [Red, Orange, Yellow, Green, Blue, Violet].{
 	is_eq : _
 
-	from_string : Str -> Try(Color, [BadCode])
-	from_string = |str| match str {
-		"r" => Ok(Red)
-		"o" => Ok(Orange)
-		"y" => Ok(Yellow)
-		"g" => Ok(Green)
-		"b" => Ok(Blue)
-		"v" => Ok(Violet)
+	from_utf8 : U8 -> Try(Color, _)
+	from_utf8 = |u| match u {
+		114 => Ok(Red)
+		111 => Ok(Orange)
+		121 => Ok(Yellow)
+		103 => Ok(Green)
+		98 => Ok(Blue)
+		118 => Ok(Violet)
 		_ => Err(BadCode)
 	}
 }
@@ -41,13 +41,13 @@ Color := [Red, Orange, Yellow, Green, Blue, Violet].{
 Code := [Literal(Color), Any].{
 	is_eq : _
 
-	from_string : Str -> Try(Code, [BadCode])
-	from_string = |str| match str {
-		"?" => Ok(Any)
-		_ => Color.from_string(str)? |> Literal |> Ok
+	from_utf8 : U8 -> Try(Code, _)
+	from_utf8 = |u| match u {
+		63 => Ok(Any)
+		_ => Color.from_utf8(u)? |> Literal |> Ok
 	}
 
-	intersection : Code, Code -> Try(Code, [NoIntersection])
+	intersection : Code, Code -> Try(Code, _)
 	intersection = |c1, c2| match (c1, c2) {
 		(Any, c) => Ok(c)
 		(c, Any) => Ok(c)
@@ -57,14 +57,11 @@ Code := [Literal(Color), Any].{
 }
 
 RepeatedPattern := { first : Color, middle : List(Code), last : Color }.{
-	from_string : Str -> Try(RepeatedPattern, [BadCode, ListWasEmpty])
-	from_string = |s| {
-		s.split_on("").map_try(Code.from_string)?
-			|> RepeatedPattern.from_codes
-	}
+	from_utf8 : List(U8) -> Try(RepeatedPattern, [BadCode, ListWasEmpty])
+	from_utf8 = |s| s.map_try(Code.from_utf8)? |> RepeatedPattern.from_codes
 
 	to_list : RepeatedPattern -> List(Code)
-	to_list = |p| [Literal(p.first), Literal(p.last)] # TODO put the middle part in the middle
+	to_list = |p| [Literal(p.first)] |> List.concat(p.middle) |> List.append(Literal(p.last))
 
 	len : RepeatedPattern -> U64
 	len = |p| p.middle.len() + 2
