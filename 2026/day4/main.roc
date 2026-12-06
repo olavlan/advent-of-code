@@ -90,6 +90,8 @@ RepeatedPattern := [One(Code), Multiple(Color, List(Code), Color)].{
 			|> RepeatedPattern.from_list
 	}
 
+  # TODO intersection_all
+
 	minimal_subpattern : RepeatedPattern -> RepeatedPattern
 	minimal_subpattern = |pattern| {
 		codes = pattern.to_list()
