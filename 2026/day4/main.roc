@@ -90,13 +90,18 @@ RepeatedPattern := [One(Code), Multiple(Color, List(Code), Color)].{
 			|> RepeatedPattern.from_list
 	}
 
-  # TODO intersection_all
+	intersection_all : List(RepeatedPattern) -> Try(RepeatedPattern, _)
+	intersection_all = |patterns| {
+		first = patterns.first()?
+		rest = patterns.drop_first(1)
+		rest.fold_try(first, intersection)
+	}
 
 	minimal_subpattern : RepeatedPattern -> RepeatedPattern
 	minimal_subpattern = |pattern| {
 		codes = pattern.to_list()
 		n = codes.len()
-		sizes = (1 ..< n).iter() |> List.from_iter
+		sizes = (1..<n).iter() |> List.from_iter
 		match first_mapped_to_ok(sizes, |k| pattern.subpattern_of_size_k(k)) {
 			Ok(p) => p
 			Err(_) => pattern
@@ -106,12 +111,21 @@ RepeatedPattern := [One(Code), Multiple(Color, List(Code), Color)].{
 	subpattern_of_size_k : RepeatedPattern, U64 -> Try(RepeatedPattern, _)
 	subpattern_of_size_k = |p, k| {
 		codes = p.to_list()
-    padding_before = (0 ..< k-1).iter() # TODO check intersection of chunks for each padding
+		possible_paddings = (0..<k - 1).iter() |> List.from_iter()
+    first_mapped_to_ok(possible_paddings, |padding| {
+        chunks(codes, k, padding) |> List.map_try(from_list)? |> intersection_all()
+  })
 	}
 
-
-  chunks : RepeatedPattern, U64, U64 -> List(RepeatedPattern) 
-  chunks = |p, chunk_size, padding_before| {[]} # TODO
+	chunks : List(Code), U64, U64 -> List(List(Code))
+	chunks = |codes, chunk_size, padding_size_before| {
+    n = codes.len()
+    padding_size_after = (n + padding_size_before) % chunk_size
+    padding_start = List.repeat(Any, padding_size_before) 
+    padding_end = List.repeat(Any, padding_size_after)
+    padded_codes = padding_start |> List.concat(codes) |> List.concat(padding_end)
+    padded_codes.chunks_of(chunk_size) 
+	}
 
 	first_mapped_to_ok = |elements, mapper| match elements {
 		[] => Err(NoneMappedToOk)
