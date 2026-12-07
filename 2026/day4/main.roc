@@ -10,14 +10,16 @@ import cli.Stdout
 main! = |args| {
 	arg = args.get(0)?
 	path = Path.from_os_str(arg)
-	input_lines = (path.read_bytes!()?) |> List.drop_last(1) |> List.split_on(10)
-	answer = task_1(input_lines)?
+  # input_lines = (path.read_bytes!()?) |> List.drop_last(1) |> List.split_on(10) # task 1
+  # answer = task(input_lines)? # task 1
+  input_lines = (path.read_bytes!()?) |> List.drop_if(|u| u == 10) # task 2
+	answer = task([input_lines])? # task 2
 	Stdout.line!(answer.to_str())?
 	Ok({})
 }
 
-task_1 : List(List(U8)) -> Try(U64, _)
-task_1 = |input_lines| {
+task : List(List(U8)) -> Try(U64, _)
+task = |input_lines| {
 	patterns = input_lines.map_try(|line| RepeatedPattern.from_utf8(line))?
 	shrunk_patterns = patterns.map(RepeatedPattern.to_list) |> List.map(RepeatedPattern.minimal_subpattern)
 	instructions = shrunk_patterns.map(|p| p.len()) 
