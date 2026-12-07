@@ -26,7 +26,7 @@ Coordinates := { x : U64, y : U64 }.{
 	from_str : Str -> Try(Coordinates, _)
 	from_str = |s| match s.split_on(",") {
 		[x, y] => { x: U64.from_str(x)?, y: U64.from_str(y)? } |> Ok
-		_ => Err(BadCode)
+		_ => Err(BadInstruction)
 	}
 
 	to_str : Coordinates -> Str
@@ -45,18 +45,25 @@ Position := [Absolute(Coordinates), Between(Position, Position), Sum(Position, P
 		instruction_set = instructions.map_try(|s| s.split_first(" "))?
 			|> List.map(|split| (split.before, split.after))
 			|> Dict.from_list
-    initial_instruction = instruction_set.get(target_key)?
-    from_instruction_set(instruction_set, initial_instruction)
+		initial_instruction = instruction_set.get(target_key)?
+		from_instruction_set(initial_instruction, instruction_set)
 	}
 
-  from_instruction_set : Dict(Str, Str), Str -> Try(Position, _)
-  from_instruction_set = |set, initial_instruction| match initial_instruction.split_on(" ") {
-    ["is", "at", p] => Coordinates.from_str(p)? => Absolute => Ok
-    ["is", p, "from", q] => Sum(from_instruction_set(set, p)?, from_instruction_set(set, q)?) |> Ok
-    ["is", "between", p, "and", q] => Between(from_instruction_set(set, p)?, from_instruction_set(set, q)?) |> Ok
-    _ => Err(BadInstruction)
-  }
-  
+	from_instruction_set : Str, Dict(Str, Str) -> Try(Position, _)
+	from_instruction_set = |initial_instruction, set| match initial_instruction.split_on(" ") {
+		["is", "at", s] => Coordinates.from_str(s)? |> Absolute |> Ok
+		["is", s, "from", r] => {
+			p = Coordinates.from_str(s)? |> Absolute
+			q = set.get(r)? |> from_instruction_set(set)?
+			Sum(p, q) |> Ok
+		}
+		["is", "between", s, "and", r] => {
+			p = set.get(s)? |> from_instruction_set(set)?
+			q = set.get(r)? |> from_instruction_set(set)?
+			Between(p, q) |> Ok
+		}
+		_ => Err(BadInstruction)
+	}
 
 	resolve_coordinates : Position -> Coordinates
 	resolve_coordinates = |pos| match pos {
