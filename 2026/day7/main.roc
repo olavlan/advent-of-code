@@ -22,10 +22,10 @@ task = |input_lines| {
 	position.resolve_coordinates() |> Ok
 }
 
-Coordinates := { x : U64, y : U64 }.{
+Coordinates := { x : I64, y : I64 }.{
 	from_str : Str -> Try(Coordinates, _)
 	from_str = |s| match s.split_on(",") {
-		[x, y] => { x: U64.from_str(x)?, y: U64.from_str(y)? } |> Ok
+		[r, t] => { x: I64.from_str(r)?, y: I64.from_str(t)? } |> Ok
 		_ => Err(BadInstruction)
 	}
 
