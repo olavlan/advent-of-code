@@ -41,6 +41,13 @@ Coordinates := { x : U64, y : U64 }.{
 }
 
 Position := [Absolute(Coordinates), Between(Position, Position), Sum(Position, Position)].{
+	from_instructions : List(Str), Str -> Try(Position, _)
+	from_instructions = |instructions, target_key| {
+		key_to_instruction = instructions.map_try(|s| s.split_first(" "))?
+			|> List.map(|split| (split.before, split.after))
+			|> Dict.from_list
+		Err(BadCode)
+	}
 
 	resolve_coordinates : Position -> Coordinates
 	resolve_coordinates = |pos| match pos {
