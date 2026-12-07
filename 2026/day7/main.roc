@@ -30,7 +30,7 @@ Coordinates := { x : I64, y : I64 }.{
 	}
 
 	to_str : Coordinates -> Str
-	to_str = |c| "${c.x.to_str()}, ${c.y.to_str()}"
+	to_str = |c| "${c.x.to_str()},${c.y.to_str()}"
 
 	between : Coordinates, Coordinates -> Coordinates
 	between = |c1, c2| { x: (c1.x + c2.x) / 2, y: (c1.y + c2.y) / 2 }
@@ -39,7 +39,8 @@ Coordinates := { x : I64, y : I64 }.{
 	sum = |c1, c2| { x: c1.x + c2.x, y: c1.y + c2.y }
 }
 
-Position := [Absolute(Coordinates), Between(Position, Position), Sum(Position, Position)].{
+
+Position := [Absolute(Coordinates), Midpoint(Position, Position), Sum(Position, Position)].{
 	from_instructions : List(Str), Str -> Try(Position, _)
 	from_instructions = |instructions, target_key| {
 		instruction_set = instructions.map_try(|s| s.split_first(" "))?
@@ -60,7 +61,7 @@ Position := [Absolute(Coordinates), Between(Position, Position), Sum(Position, P
 		["is", "between", s, "and", r] => {
 			p = set.get(s)? |> from_instruction_set(set)?
 			q = set.get(r)? |> from_instruction_set(set)?
-			Between(p, q) |> Ok
+			Midpoint(p, q) |> Ok
 		}
 		_ => Err(BadInstruction)
 	}
@@ -68,7 +69,13 @@ Position := [Absolute(Coordinates), Between(Position, Position), Sum(Position, P
 	resolve_coordinates : Position -> Coordinates
 	resolve_coordinates = |pos| match pos {
 		Absolute(c) => c
-		Between(p, q) => Coordinates.between(p.resolve_coordinates(), q.resolve_coordinates())
+		Midpoint(p, q) => Coordinates.between(p.resolve_coordinates(), q.resolve_coordinates())
 		Sum(p, q) => Coordinates.sum(p.resolve_coordinates(), q.resolve_coordinates())
 	}
 }
+
+# task 2 preparation
+
+Instruction := [At(Str), Between(Str, Str), From(Str, Str), Before(Str, Str), After(Str, Str)]
+
+InstructionSet := List(Dict(Str, Instruction))
