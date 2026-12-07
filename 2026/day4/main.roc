@@ -111,20 +111,28 @@ RepeatedPattern := [One(Code), Multiple(Color, List(Code), Color)].{
 	subpattern_of_size_k : RepeatedPattern, U64 -> Try(RepeatedPattern, _)
 	subpattern_of_size_k = |p, k| {
 		codes = p.to_list()
-		possible_paddings = (0..<k - 1).iter() |> List.from_iter()
-    first_mapped_to_ok(possible_paddings, |padding| {
-        chunks(codes, k, padding) |> List.map_try(from_list)? |> intersection_all()
-  })
+		possible_paddings = (0..<k - 1).iter() |> List.from_iter
+		first_mapped_to_ok(
+			possible_paddings,
+			|padding| {
+				candidate = chunks(codes, k, padding)
+				candidate |> List.map_try(from_list)? |> intersection_all
+			},
+		)
 	}
 
 	chunks : List(Code), U64, U64 -> List(List(Code))
 	chunks = |codes, chunk_size, padding_size_before| {
-    n = codes.len()
-    padding_size_after = (n + padding_size_before) % chunk_size
-    padding_start = List.repeat(Any, padding_size_before) 
-    padding_end = List.repeat(Any, padding_size_after)
-    padded_codes = padding_start |> List.concat(codes) |> List.concat(padding_end)
-    padded_codes.chunks_of(chunk_size) 
+		n = codes.len()
+		remainder = (n + padding_size_before) % chunk_size
+		padding_size_after = match remainder {
+			0 => 0
+			d => chunk_size - d
+		}
+		padding_start = List.repeat(Any, padding_size_before)
+		padding_end = List.repeat(Any, padding_size_after)
+		padded_codes = padding_start |> List.concat(codes) |> List.concat(padding_end)
+		padded_codes.chunks_of(chunk_size)
 	}
 
 	first_mapped_to_ok = |elements, mapper| match elements {
