@@ -19,7 +19,7 @@ main! = |args| {
 task_1 : List(List(U8)) -> Try(U64, _)
 task_1 = |input_lines| {
 	patterns = input_lines.map_try(|line| RepeatedPattern.from_utf8(line))?
-	shrunk_patterns = patterns.map(RepeatedPattern.minimal_subpattern)
+	shrunk_patterns = patterns.map(RepeatedPattern.to_list) |> List.map(RepeatedPattern.minimal_subpattern)
 	shrunk_patterns.map(|p| p.len()) |> List.sum |> Ok
 }
 
@@ -83,42 +83,41 @@ RepeatedPattern := [One(Code), Multiple(Color, List(Code), Color)].{
 		Multiple(_, middle, _) => middle.len() + 2
 	}
 
-	intersection : RepeatedPattern, RepeatedPattern -> Try(RepeatedPattern, _)
-	intersection = |p1, p2| {
-		codes = List.map2(p1.to_list(), p2.to_list(), |a, b| (a, b))
-		codes.map_try(|(a, b)| Code.intersection(a, b))?
-			|> RepeatedPattern.from_list
-	}
-
-	intersection_all : List(RepeatedPattern) -> Try(RepeatedPattern, _)
-	intersection_all = |patterns| {
-		first = patterns.first()?
-		rest = patterns.drop_first(1)
-		rest.fold_try(first, intersection)
-	}
-
-	minimal_subpattern : RepeatedPattern -> RepeatedPattern
-	minimal_subpattern = |pattern| {
-		codes = pattern.to_list()
+	minimal_subpattern : List(Code) -> List(Code)
+	minimal_subpattern = |codes| {
 		n = codes.len()
 		sizes = (1..<n).iter() |> List.from_iter
-		match first_mapped_to_ok(sizes, |k| pattern.subpattern_of_size_k(k)) {
+		match first_mapped_to_ok(sizes, |k| subpattern_of_size_k(codes, k)) {
 			Ok(p) => p
-			Err(_) => pattern
+			Err(_) => codes
 		}
 	}
 
-	subpattern_of_size_k : RepeatedPattern, U64 -> Try(RepeatedPattern, _)
-	subpattern_of_size_k = |p, k| {
-		codes = p.to_list()
+	subpattern_of_size_k : List(Code), U64 -> Try(List(Code), _)
+	subpattern_of_size_k = |codes, k| {
 		possible_paddings = (0..<k - 1).iter() |> List.from_iter
 		first_mapped_to_ok(
 			possible_paddings,
 			|padding| {
 				candidate = chunks(codes, k, padding)
-				candidate |> List.map_try(from_list)? |> intersection_all
+				candidate |> intersection_all
 			},
 		)
+	}
+
+	intersection_all : List(List(Code)) -> Try(List(Code), _)
+	intersection_all = |patterns| {
+		first = patterns.first()?
+		rest = patterns.drop_first(1)
+		d = rest.fold_try(first, intersection)
+		dbg d
+		d
+	}
+
+	intersection : List(Code), List(Code) -> Try(List(Code), _)
+	intersection = |p1, p2| {
+		codes = List.map2(p1, p2, |a, b| (a, b))
+		codes.map_try(|(a, b)| Code.intersection(a, b))
 	}
 
 	chunks : List(Code), U64, U64 -> List(List(Code))
