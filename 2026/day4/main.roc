@@ -20,7 +20,8 @@ task_1 : List(List(U8)) -> Try(U64, _)
 task_1 = |input_lines| {
 	patterns = input_lines.map_try(|line| RepeatedPattern.from_utf8(line))?
 	shrunk_patterns = patterns.map(RepeatedPattern.to_list) |> List.map(RepeatedPattern.minimal_subpattern)
-	shrunk_patterns.map(|p| p.len()) |> List.sum |> Ok
+	instructions = shrunk_patterns.map(|p| p.len()) 
+  instructions |> List.sum |> Ok
 }
 
 Color := [Red, Orange, Yellow, Green, Blue, Violet].{
@@ -95,7 +96,7 @@ RepeatedPattern := [One(Code), Multiple(Color, List(Code), Color)].{
 
 	subpattern_of_size_k : List(Code), U64 -> Try(List(Code), _)
 	subpattern_of_size_k = |codes, k| {
-		possible_paddings = (0..<k - 1).iter() |> List.from_iter
+		possible_paddings = (0..<k).iter() |> List.from_iter
 		first_mapped_to_ok(
 			possible_paddings,
 			|padding| {
@@ -109,9 +110,7 @@ RepeatedPattern := [One(Code), Multiple(Color, List(Code), Color)].{
 	intersection_all = |patterns| {
 		first = patterns.first()?
 		rest = patterns.drop_first(1)
-		d = rest.fold_try(first, intersection)
-		dbg d
-		d
+		rest.fold_try(first, intersection)
 	}
 
 	intersection : List(Code), List(Code) -> Try(List(Code), _)
