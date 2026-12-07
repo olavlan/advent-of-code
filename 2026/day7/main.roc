@@ -40,4 +40,12 @@ Coordinates := { x : U64, y : U64 }.{
 	sum = |c1, c2| { x: c1.x + c2.x, y: c1.y + c2.y }
 }
 
-Position := []
+Position := [Absolute(Coordinates), Between(Position, Position), Sum(Position, Position)].{
+
+	resolve_coordinates : Position -> Coordinates
+	resolve_coordinates = |pos| match pos {
+		Absolute(c) => c
+		Between(p, q) => Coordinates.between(p.resolve_coordinates(), q.resolve_coordinates())
+		Sum(p, q) => Coordinates.sum(p.resolve_coordinates(), q.resolve_coordinates())
+	}
+}
