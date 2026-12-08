@@ -32,15 +32,26 @@ Coordinates := { x : I64, y : I64 }.{
 	to_str : Coordinates -> Str
 	to_str = |c| "${c.x.to_str()},${c.y.to_str()}"
 
-	between : Coordinates, Coordinates -> Coordinates
-	between = |c1, c2| { x: (c1.x + c2.x) / 2, y: (c1.y + c2.y) / 2 }
+	midpoint : Coordinates, Coordinates -> Coordinates
+	midpoint = |c1, c2| { x: (c1.x + c2.x) / 2, y: (c1.y + c2.y) / 2 }
 
 	sum : Coordinates, Coordinates -> Coordinates
 	sum = |c1, c2| { x: c1.x + c2.x, y: c1.y + c2.y }
+
+	difference : Coordinates, Coordinates -> Coordinates
+	difference = |c1, c2| { x: c1.x - c2.x, y: c1.y - c2.y }
+
+	reflection : Coordinates, Coordinates -> Coordinates
+	reflection = |center, preimage| sum(center, difference(center, preimage))
 }
 
-
-Position := [Absolute(Coordinates), Midpoint(Position, Position), Sum(Position, Position)].{
+Position := [
+	Absolute(Coordinates),
+	Midpoint(Position, Position),
+	Sum(Position, Position),
+	Difference(Position, Position),
+	Reflection(Position, Position),
+].{
 	from_instructions : List(Str), Str -> Try(Position, _)
 	from_instructions = |instructions, target_key| {
 		instruction_set = instructions.map_try(|s| s.split_first(" "))?
@@ -69,13 +80,11 @@ Position := [Absolute(Coordinates), Midpoint(Position, Position), Sum(Position, 
 	resolve_coordinates : Position -> Coordinates
 	resolve_coordinates = |pos| match pos {
 		Absolute(c) => c
-		Midpoint(p, q) => Coordinates.between(p.resolve_coordinates(), q.resolve_coordinates())
+		Midpoint(p, q) => Coordinates.midpoint(p.resolve_coordinates(), q.resolve_coordinates())
 		Sum(p, q) => Coordinates.sum(p.resolve_coordinates(), q.resolve_coordinates())
+    Difference(p, q) => Coordinates.difference(p.resolve_coordinates(), q.resolve_coordinates())
+    Reflection(p, q) => Coordinates.reflection(p.resolve_coordinates(), q.resolve_coordinates())
 	}
 }
 
-# task 2 preparation
 
-Instruction := [At(Str), Between(Str, Str), From(Str, Str), Before(Str, Str), After(Str, Str)]
-
-InstructionSet := List(Dict(Str, Instruction))
