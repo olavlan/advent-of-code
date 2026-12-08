@@ -88,15 +88,3 @@ Position := [
 }
 
 
-# TODO go through the list of instructions several times intil the map is resolved
-Map := Dict(Str, Coordinates).{
-  #TODO 
-	add_from_instruction : Dict(Str, Coordinates), Str -> Try(Dict(Str, Coordinates), _)
-	add_from_instruction = |resolved, new| {
-		match new.split_on(" ") {
-			[s, "is", "at", t] => Err(T)
-			[s, "is", r, "from", t] => Err(T)
-      [s, "is", "between", r, "and", t] => Err(T)
-			_ => Err(BadInstruction)
-		}
-	}
