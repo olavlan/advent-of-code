@@ -105,6 +105,7 @@ Map := Dict(Str, Coordinates).{
 	resolve_instructions = |(instructions, resolved, unresolved)| {
     match resolve_remaining((instructions, resolved, unresolved)) {
         Ok(([], res, [])) => Ok(res)
+        Ok(([], res, unres)) if (unresolved == unres) => Ok(res)
         Ok(([], res, unres)) => resolve_instructions((unres, res, []))
         _ => Err(Unresolvable)
       }
