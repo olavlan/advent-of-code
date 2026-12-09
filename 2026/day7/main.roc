@@ -82,21 +82,31 @@ Position := [
 		Absolute(c) => c
 		Midpoint(p, q) => Coordinates.midpoint(p.resolve_coordinates(), q.resolve_coordinates())
 		Sum(p, q) => Coordinates.sum(p.resolve_coordinates(), q.resolve_coordinates())
-    Difference(p, q) => Coordinates.difference(p.resolve_coordinates(), q.resolve_coordinates())
-    Reflection(p, q) => Coordinates.reflection(p.resolve_coordinates(), q.resolve_coordinates())
+		Difference(p, q) => Coordinates.difference(p.resolve_coordinates(), q.resolve_coordinates())
+		Reflection(p, q) => Coordinates.reflection(p.resolve_coordinates(), q.resolve_coordinates())
 	}
 }
 
-
 # TODO go through the list of instructions several times intil the map is resolved
 Map := Dict(Str, Coordinates).{
-  #TODO 
+	# TODO
 	add_from_instruction : Dict(Str, Coordinates), Str -> Try(Dict(Str, Coordinates), _)
 	add_from_instruction = |resolved, new| {
+		insert_value = |value, dict, key| Dict.insert(dict, key, value)
 		match new.split_on(" ") {
-			[s, "is", "at", t] => Err(T)
-			[s, "is", r, "from", t] => Err(T)
-      [s, "is", "between", r, "and", t] => Err(T)
+			[s, "is", "at", t] => resolved.insert(s, Coordinates.from_str(t)?) |> Ok
+			[s, "is", t, "from", u] => {
+				p = Coordinates.from_str(t)?
+				match (resolved.get(s), resolved.get(u)) {
+					(Ok(q), Err(_)) => Coordinates.sum(p, q) |> insert_value(resolved, u) |> Ok
+          (Err(_), Ok(q)) => Coordinates.sum(p, q) |> insert_value(resolved, s) |> Ok
+          _ => resolved => Ok 
+				}
+			}
+			[s, "is", "between", r, "and", t] => {
+
+      }
 			_ => Err(BadInstruction)
 		}
 	}
+}
