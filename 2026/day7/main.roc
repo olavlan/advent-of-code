@@ -92,20 +92,21 @@ Map := Dict(Str, Coordinates).{
 	# TODO
 	add_from_instruction : Dict(Str, Coordinates), Str -> Try(Dict(Str, Coordinates), _)
 	add_from_instruction = |resolved, new| {
-		insert_value = |value, dict, key| Dict.insert(dict, key, value)
+		move_value = |value, key| Dict.insert(resolved, key, value)
 		match new.split_on(" ") {
 			[s, "is", "at", t] => resolved.insert(s, Coordinates.from_str(t)?) |> Ok
 			[s, "is", t, "from", u] => {
 				p = Coordinates.from_str(t)?
 				match (resolved.get(s), resolved.get(u)) {
-					(Ok(q), Err(_)) => Coordinates.sum(p, q) |> insert_value(resolved, u) |> Ok
-          (Err(_), Ok(q)) => Coordinates.sum(p, q) |> insert_value(resolved, s) |> Ok
-          _ => resolved => Ok 
+					(Ok(q), Err(_)) => Coordinates.sum(p, q) |> move_value(u) |> Ok
+					(Err(_), Ok(q)) => Coordinates.sum(p, q) |> move_value(s) |> Ok
+					_ => resolved |> Ok
 				}
 			}
-			[s, "is", "between", r, "and", t] => {
-
-      }
+			[s, "is", "between", t, "and", u] => match (resolved.get(s), resolved.get(t), resolved.get(u)) {
+				(Ok(p), Ok(q), Err(_)) => Coordinates.reflection(p, q) |> move_value(u) |> Ok
+				_ => resolved |> Ok
+			}
 			_ => Err(BadInstruction)
 		}
 	}
