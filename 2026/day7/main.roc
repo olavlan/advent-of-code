@@ -88,12 +88,9 @@ Position := [
 }
 
 Map := Dict(Str, Coordinates).{
-  from_instructions : List(Str) -> Dict(Str, Coordinates)
+  from_instructions : List(Str) -> Try(Dict(Str, Coordinates), _)
   from_instructions = |instructions| {
-    remaining = instructions
-    resolved = Dict.empty()
-    unresolved = []
-    Dict.empty()
+    resolve_instructions((instructions, Dict.empty(), []))
   }
 
 	resolve_instructions : (List(Str), Dict(Str, Coordinates), List(Str)) -> Try(Dict(Str, Coordinates), _)
@@ -107,9 +104,14 @@ Map := Dict(Str, Coordinates).{
 
 	resolve_remaining : (List(Str), Dict(Str, Coordinates), List(Str)) -> Try((List(Str), Dict(Str, Coordinates), List(Str)), _)
 	resolve_remaining = |(remaining, resolved, unresolved)| {
-    next = remaining.last()?
-		move = |value, key| (remaining.drop_last(1), Dict.insert(resolved, key, value), unresolved) |> resolve_remaining()
-    skip = || (remaining.drop_last(1), resolved, unresolved.append(next)) => resolve_remaining()
+    match remaining {
+        [] => ([], resolved, unresolved) => Ok
+        [.. as rem, next] => resolve_next((next, rem, resolved, unresolved))
+    }}
+
+	resolve_next = |(next, remaining, resolved, unresolved)| {
+		move = |value, key| (remaining, Dict.insert(resolved, key, value), unresolved) |> resolve_remaining()
+    skip = || (remaining, resolved, unresolved.append(next)) => resolve_remaining()
 		match next.split_on(" ") {
 			[s, "is", "at", t] => Coordinates.from_str(t)? |> move(s)
 			[s, "is", t, "from", u] => {
