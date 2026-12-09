@@ -11,7 +11,7 @@ main! = |args| {
 	arg = args.get(0)?
 	path = Path.from_os_str(arg)
 	input_lines = path.read_utf8!()? |> Str.trim |> Str.split_on("\n")
-	answer = task(input_lines)?
+	answer = task2(input_lines)?
 	Stdout.line!(answer.to_str())?
 	Ok({})
 }
@@ -22,6 +22,12 @@ task = |input_lines| {
 	position.resolve_coordinates() |> Ok
 }
 
+
+task2 : List(Str) -> Try(Coordinates, _)
+task2 = |input_lines| {
+	map = Map.from_instructions(input_lines)?
+	map.get("SHOVEL")? => Ok
+}
 Coordinates := { x : I64, y : I64 }.{
 	from_str : Str -> Try(Coordinates, _)
 	from_str = |s| match s.split_on(",") {
@@ -88,6 +94,8 @@ Position := [
 }
 
 Map := Dict(Str, Coordinates).{
+  get = |Map.(dict), key| dict.get(key)
+
   from_instructions : List(Str) -> Try(Dict(Str, Coordinates), _)
   from_instructions = |instructions| {
     resolve_instructions((instructions, Dict.empty(), []))
