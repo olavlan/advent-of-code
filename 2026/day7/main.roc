@@ -87,25 +87,44 @@ Position := [
 	}
 }
 
-# TODO go through the list of instructions several times intil the map is resolved
 Map := Dict(Str, Coordinates).{
-	# TODO
-	add_from_instruction : Dict(Str, Coordinates), Str -> Try(Dict(Str, Coordinates), _)
-	add_from_instruction = |resolved, new| {
-		move_value = |value, key| Dict.insert(resolved, key, value)
-		match new.split_on(" ") {
-			[s, "is", "at", t] => resolved.insert(s, Coordinates.from_str(t)?) |> Ok
+  from_instructions : List(Str) -> Dict(Str, Coordinates)
+  from_instructions = |instructions| {
+    remaining = instructions
+    resolved = Dict.empty()
+    unresolved = []
+    Dict.empty()
+  }
+
+	resolve_instructions : (List(Str), Dict(Str, Coordinates), List(Str)) -> Try(Dict(Str, Coordinates), _)
+	resolve_instructions = |(instructions, resolved, unresolved)| {
+    match resolve_remaining((instructions, resolved, unresolved)) {
+        Ok(([], res, [])) => Ok(res)
+        Ok(([], res, unres)) => resolve_instructions((unres, res, []))
+        _ => Err(Unresolvable)
+      }
+  }
+
+	resolve_remaining : (List(Str), Dict(Str, Coordinates), List(Str)) -> Try((List(Str), Dict(Str, Coordinates), List(Str)), _)
+	resolve_remaining = |(remaining, resolved, unresolved)| {
+    next = remaining.last()?
+		move = |value, key| (remaining.drop_last(1), Dict.insert(resolved, key, value), unresolved) |> resolve_remaining()
+    skip = || (remaining.drop_last(1), resolved, unresolved.append(next)) => resolve_remaining()
+		match next.split_on(" ") {
+			[s, "is", "at", t] => Coordinates.from_str(t)? |> move(s)
 			[s, "is", t, "from", u] => {
 				p = Coordinates.from_str(t)?
 				match (resolved.get(s), resolved.get(u)) {
-					(Ok(q), Err(_)) => Coordinates.sum(p, q) |> move_value(u) |> Ok
-					(Err(_), Ok(q)) => Coordinates.sum(p, q) |> move_value(s) |> Ok
-					_ => resolved |> Ok
+					(Ok(q), Err(_)) => Coordinates.sum(p, q) |> move(u)
+					(Err(_), Ok(q)) => Coordinates.sum(p, q) |> move(s)
+					_ => skip()
 				}
 			}
 			[s, "is", "between", t, "and", u] => match (resolved.get(s), resolved.get(t), resolved.get(u)) {
-				(Ok(p), Ok(q), Err(_)) => Coordinates.reflection(p, q) |> move_value(u) |> Ok
-				_ => resolved |> Ok
+				(Err(_), Ok(p), Ok(q)) => Coordinates.midpoint(p, q) |> move(s)
+				(Ok(p), Ok(q), Err(_)) => Coordinates.reflection(p, q) |> move(u)
+				(Ok(p), Err(_), Ok(q)) => Coordinates.reflection(p, q) |> move(t)
+				_ =>  skip()
 			}
 			_ => Err(BadInstruction)
 		}
