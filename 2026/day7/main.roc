@@ -118,7 +118,7 @@ Map := Dict(Str, Coordinates).{
 				p = Coordinates.from_str(t)?
 				match (resolved.get(s), resolved.get(u)) {
 					(Ok(q), Err(_)) => Coordinates.sum(p, q) |> move(u)
-					(Err(_), Ok(q)) => Coordinates.sum(p, q) |> move(s)
+					(Err(_), Ok(q)) => Coordinates.difference(p, q) |> move(s)
 					_ => skip()
 				}
 			}
