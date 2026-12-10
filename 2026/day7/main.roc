@@ -22,12 +22,12 @@ task = |input_lines| {
 	position.resolve_coordinates() |> Ok
 }
 
-
 task2 : List(Str) -> Try(Coordinates, _)
 task2 = |input_lines| {
 	map = Map.from_instructions(input_lines)?
-	map.get("SHOVEL")? => Ok
+	map.get("SHOVEL")? |> Ok
 }
+
 Coordinates := { x : I64, y : I64 }.{
 	from_str : Str -> Try(Coordinates, _)
 	from_str = |s| match s.split_on(",") {
@@ -94,33 +94,34 @@ Position := [
 }
 
 Map := Dict(Str, Coordinates).{
-  get = |Map.(dict), key| dict.get(key)
+	get = |Map.(dict), key| dict.get(key)
 
-  from_instructions : List(Str) -> Try(Dict(Str, Coordinates), _)
-  from_instructions = |instructions| {
-    resolve_instructions((instructions, Dict.empty(), []))
-  }
+	from_instructions : List(Str) -> Try(Dict(Str, Coordinates), _)
+	from_instructions = |instructions| {
+		resolve_instructions((instructions, Dict.empty(), []))
+	}
 
 	resolve_instructions : (List(Str), Dict(Str, Coordinates), List(Str)) -> Try(Dict(Str, Coordinates), _)
 	resolve_instructions = |(instructions, resolved, unresolved)| {
-    match resolve_remaining((instructions, resolved, unresolved)) {
-        Ok(([], res, [])) => Ok(res)
-        Ok(([], res, unres)) if (unresolved == unres) => Ok(res)
-        Ok(([], res, unres)) => resolve_instructions((unres, res, []))
-        _ => Err(Unresolvable)
-      }
-  }
+		match resolve_remaining((instructions, resolved, unresolved)) {
+			Ok(([], new_resolved, [])) => Ok(new_resolved)
+			Ok(([], new_resolved, new_unresolved)) if (instructions == new_unresolved) => Ok(new_resolved)
+			Ok(([], new_resolved, new_unresolved)) => resolve_instructions((new_unresolved, new_resolved, []))
+			_ => Err(Unresolvable)
+		}
+	}
 
 	resolve_remaining : (List(Str), Dict(Str, Coordinates), List(Str)) -> Try((List(Str), Dict(Str, Coordinates), List(Str)), _)
 	resolve_remaining = |(remaining, resolved, unresolved)| {
-    match remaining {
-        [] => ([], resolved, unresolved) => Ok
-        [next, .. as new_remaining] => resolve_next((next, new_remaining, resolved, unresolved))
-    }}
+		match remaining {
+			[] => ([], resolved, unresolved) |> Ok
+			[next, .. as new_remaining] => resolve_next((next, new_remaining, resolved, unresolved))
+		}
+	}
 
 	resolve_next = |(next, remaining, resolved, unresolved)| {
-		add_to_resolved = |value, key| (remaining, Dict.insert(resolved, key, value), unresolved) |> resolve_remaining()
-    add_to_unresolved = || (remaining, resolved, unresolved.append(next)) |> resolve_remaining()
+		add_to_resolved = |value, key| (remaining, Dict.insert(resolved, key, value), unresolved) |> resolve_remaining
+		add_to_unresolved = || (remaining, resolved, unresolved.append(next)) |> resolve_remaining
 		match next.split_on(" ") {
 			[s, "is", "at", t] => Coordinates.from_str(t)? |> add_to_resolved(s)
 			[s, "is", t, "from", u] => {
@@ -135,7 +136,7 @@ Map := Dict(Str, Coordinates).{
 				(Err(_), Ok(p), Ok(q)) => Coordinates.midpoint(p, q) |> add_to_resolved(s)
 				(Ok(p), Ok(q), Err(_)) => Coordinates.reflection(p, q) |> add_to_resolved(u)
 				(Ok(p), Err(_), Ok(q)) => Coordinates.reflection(p, q) |> add_to_resolved(t)
-				_ =>  add_to_unresolved()
+				_ => add_to_unresolved()
 			}
 			_ => Err(BadInstruction)
 		}
