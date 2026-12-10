@@ -115,27 +115,27 @@ Map := Dict(Str, Coordinates).{
 	resolve_remaining = |(remaining, resolved, unresolved)| {
     match remaining {
         [] => ([], resolved, unresolved) => Ok
-        [.. as rem, next] => resolve_next((next, rem, resolved, unresolved))
+        [next, .. as new_remaining] => resolve_next((next, new_remaining, resolved, unresolved))
     }}
 
 	resolve_next = |(next, remaining, resolved, unresolved)| {
-		move = |value, key| (remaining, Dict.insert(resolved, key, value), unresolved) |> resolve_remaining()
-    skip = || (remaining, resolved, unresolved.append(next)) => resolve_remaining()
+		add_to_resolved = |value, key| (remaining, Dict.insert(resolved, key, value), unresolved) |> resolve_remaining()
+    add_to_unresolved = || (remaining, resolved, unresolved.append(next)) |> resolve_remaining()
 		match next.split_on(" ") {
-			[s, "is", "at", t] => Coordinates.from_str(t)? |> move(s)
+			[s, "is", "at", t] => Coordinates.from_str(t)? |> add_to_resolved(s)
 			[s, "is", t, "from", u] => {
 				p = Coordinates.from_str(t)?
 				match (resolved.get(s), resolved.get(u)) {
-					(Ok(q), Err(_)) => Coordinates.sum(p, q) |> move(u)
-					(Err(_), Ok(q)) => Coordinates.difference(p, q) |> move(s)
-					_ => skip()
+					(Ok(q), Err(_)) => Coordinates.sum(p, q) |> add_to_resolved(u)
+					(Err(_), Ok(q)) => Coordinates.difference(p, q) |> add_to_resolved(s)
+					_ => add_to_unresolved()
 				}
 			}
 			[s, "is", "between", t, "and", u] => match (resolved.get(s), resolved.get(t), resolved.get(u)) {
-				(Err(_), Ok(p), Ok(q)) => Coordinates.midpoint(p, q) |> move(s)
-				(Ok(p), Ok(q), Err(_)) => Coordinates.reflection(p, q) |> move(u)
-				(Ok(p), Err(_), Ok(q)) => Coordinates.reflection(p, q) |> move(t)
-				_ =>  skip()
+				(Err(_), Ok(p), Ok(q)) => Coordinates.midpoint(p, q) |> add_to_resolved(s)
+				(Ok(p), Ok(q), Err(_)) => Coordinates.reflection(p, q) |> add_to_resolved(u)
+				(Ok(p), Err(_), Ok(q)) => Coordinates.reflection(p, q) |> add_to_resolved(t)
+				_ =>  add_to_unresolved()
 			}
 			_ => Err(BadInstruction)
 		}
