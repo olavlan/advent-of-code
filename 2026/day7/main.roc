@@ -25,8 +25,7 @@ task = |input_lines| {
 task2 : List(Str) -> Try(Coordinates, _)
 task2 = |input_lines| {
 	map = Map.from_instructions(input_lines)?
-  dbg map
-	map.get("SHOVEL")? |> Ok
+	map.get("X")? |> Ok
 }
 
 Coordinates := { x : I64, y : I64 }.{
@@ -121,6 +120,7 @@ Map := Dict(Str, Coordinates).{
 	}
 
 	resolve_next = |(next, remaining, resolved, unresolved)| {
+		already_resolved = || (remaining, resolved, unresolved) |> resolve_remaining
 		add_to_resolved = |value, key| (remaining, Dict.insert(resolved, key, value), unresolved) |> resolve_remaining
 		add_to_unresolved = || (remaining, resolved, unresolved.append(next)) |> resolve_remaining
 		match next.split_on(" ") {
@@ -128,12 +128,14 @@ Map := Dict(Str, Coordinates).{
 			[s, "is", t, "from", u] => {
 				p_t = Coordinates.from_str(t)?
 				match (resolved.get(s), resolved.get(u)) {
+					(Ok(_), Ok(_)) => already_resolved()
 					(Err(_), Ok(p_u)) => Coordinates.sum(p_t, p_u) |> add_to_resolved(s)
 					(Ok(p_s), Err(_)) => Coordinates.difference(p_s, p_t) |> add_to_resolved(u)
 					_ => add_to_unresolved()
 				}
 			}
 			[s, "is", "between", t, "and", u] => match (resolved.get(s), resolved.get(t), resolved.get(u)) {
+				(Ok(_), Ok(_), Ok(_)) => already_resolved()
 				(Err(_), Ok(p_t), Ok(p_u)) => Coordinates.midpoint(p_t, p_u) |> add_to_resolved(s)
 				(Ok(p_s), Ok(p_t), Err(_)) => Coordinates.reflection(p_s, p_t) |> add_to_resolved(u)
 				(Ok(p_s), Err(_), Ok(p_u)) => Coordinates.reflection(p_s, p_u) |> add_to_resolved(t)
